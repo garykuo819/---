@@ -119,32 +119,33 @@ def import_file(path: Path, snapshot: str | None = None, batch: int = 5000) -> i
     return n
 
 
-ORG_PRIORITY = {"股份有限公司": 0, "有限公司": 1, "公司": 1, "外國公司": 2,
-                "獨資": 3, "合夥": 3, "有限合夥": 2}
-
-
 def find_candidates(cities: list[str], industry_terms: list[str], limit: int = 5000):
-    """Registry rows in the chosen cities whose industry name or company name matches."""
+    """Registry rows in the chosen cities whose industry name or company name matches.
+
+    Ranking is done in SQL per city (companies before branches/sole traders, industry-code
+    hits before name-only hits, larger capital first), then cities are interleaved
+    round-robin so a multi-city search is not dominated by whichever city comes first.
+    """
     if not cities or not industry_terms:
         return []
     conn = db.connect()
-    qmarks = ",".join("?" * len(cities))
-    likes = []
-    params: list = list(cities)
-    for t in industry_terms:
-        likes.append("(industry_names LIKE ? OR name LIKE ?)")
-        params += [f"%{t}%", f"%{t}%"]
-    sql = (f"SELECT * FROM registry WHERE city IN ({qmarks}) AND ({' OR '.join(likes)}) "
-           f"LIMIT ?")
-    params.append(limit)
-    rows = [dict(r) for r in conn.execute(sql, params)]
-
-    def score(r):
-        org = r.get("org_type") or ""
-        pri = min((v for k, v in ORG_PRIORITY.items() if k in org), default=4)
-        # industry-name match is stronger evidence than a name-only match
-        ind_hit = any(t in (r.get("industry_names") or "") for t in industry_terms)
-        return (pri, 0 if ind_hit else 1, -(r.get("capital") or 0), r["ubn"])
-
-    rows.sort(key=score)
-    return rows
+    match_sql = " OR ".join(["(industry_names LIKE ? OR name LIKE ?)"] * len(industry_terms))
+    ind_sql = " OR ".join(["industry_names LIKE ?"] * len(industry_terms))
+    likes = [x for t in industry_terms for x in (f"%{t}%", f"%{t}%")]
+    ind_likes = [f"%{t}%" for t in industry_terms]
+    org_rank = ("CASE WHEN org_type LIKE '%分公司%' THEN 5 WHEN org_type='股份有限公司' THEN 0 "
+                "WHEN org_type='有限公司' THEN 1 WHEN org_type LIKE '%公司%' THEN 2 "
+                "WHEN org_type IN ('獨資','合夥','有限合夥') THEN 3 ELSE 4 END")
+    per_city = max(1, limit // len(cities))
+    buckets = []
+    for city in cities:
+        sql = (f"SELECT * FROM registry WHERE city=? AND ({match_sql}) "
+               f"ORDER BY {org_rank}, CASE WHEN ({ind_sql}) THEN 0 ELSE 1 END, "
+               f"COALESCE(capital,0) DESC, ubn LIMIT ?")
+        buckets.append([dict(r) for r in conn.execute(sql, [city, *likes, *ind_likes, per_city])])
+    out = []
+    for i in range(max((len(b) for b in buckets), default=0)):
+        for b in buckets:
+            if i < len(b):
+                out.append(b[i])
+    return out

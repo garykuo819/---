@@ -125,6 +125,14 @@ CREATE TABLE IF NOT EXISTS postal_rules (
 );
 CREATE INDEX IF NOT EXISTS ix_postal_road ON postal_rules(city, area, road);
 
+-- Official 3-digit list (中華郵政 前3碼一覽表); area_core = district name without 區/鄉/鎮/市.
+CREATE TABLE IF NOT EXISTS zip3 (
+    city TEXT NOT NULL,
+    area_core TEXT NOT NULL,
+    zip TEXT NOT NULL,
+    PRIMARY KEY (city, area_core)
+);
+
 CREATE TABLE IF NOT EXISTS http_cache (
     url TEXT PRIMARY KEY,
     status INTEGER,

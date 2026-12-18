@@ -25,7 +25,7 @@ async function boot() {
   $("#maxN").textContent = meta.max_task_size;
   $("#cityBox").innerHTML = meta.cities.map((c) => `<label><input type="checkbox" value="${c}">${c}</label>`).join("");
   $("#metaHint").textContent = meta.registry_rows
-    ? `候選資料：稅籍登記快照 ${meta.registry_snapshot}（${meta.registry_rows.toLocaleString()} 筆）；郵遞區號規則 ${meta.postal_rows.toLocaleString()} 筆`
+    ? `候選資料：稅籍登記快照 ${meta.registry_snapshot}（${meta.registry_rows.toLocaleString()} 筆）；郵遞區號：六碼規則 ${meta.postal_rows.toLocaleString()} 筆、三碼區域 ${meta.zip3_rows} 個`
     : "尚未匯入稅籍登記快照，請管理者先匯入後再搜尋。";
 }
 
@@ -33,6 +33,12 @@ $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault(); $("#loginErr").textContent = "";
   try { await api("/api/login", { method: "POST", body: new FormData(e.target) }); boot(); }
   catch (err) { $("#loginErr").textContent = err.message; }
+});
+$("#pwBtn").addEventListener("click", async () => {
+  const old_password = prompt("目前密碼"); if (!old_password) return;
+  const new_password = prompt("新密碼（至少 8 碼）"); if (!new_password) return;
+  try { await api("/api/me/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ old_password, new_password }) }); alert("密碼已更新"); }
+  catch (err) { alert(err.message); }
 });
 $("#logoutBtn").addEventListener("click", async () => { await api("/api/logout", { method: "POST" }); location.reload(); });
 

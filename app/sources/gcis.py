@@ -14,7 +14,8 @@ from .http import PoliteClient, SourceUnavailable
 
 BASE = "https://data.gcis.nat.gov.tw/od/data/api"
 COMPANY_API = "5F64D864-61CB-4D0D-8AD9-492047CC1EA6"      # 公司登記基本資料(應用一) by 統編
-BUSINESS_API = "7E6AFA72-AD6A-46D3-8681-ED77951D912D"     # 商業登記基本資料(應用一) by 統編
+BUSINESS_API = "426D5542-5F05-43EB-83F9-F1300F14E1F1"     # 商業登記基本資料 by 統編 (President_No)
+# Both IDs verified live on 2026-12-18 (see docs/SOURCE_VALIDATION.md).
 FINDBIZ_URL = "https://findbiz.nat.gov.tw/fts/query/QueryBar/queryInit.do"
 SOURCE_NAME = "經濟部商工登記公示資料(開放資料API)"
 
@@ -45,7 +46,8 @@ class GcisClient:
         self.api_key = api_key
 
     def _query(self, api_id: str, ubn: str) -> tuple[list[dict], str]:
-        params = {"$format": "json", "$filter": f"Business_Accounting_NO eq {ubn}",
+        key = "President_No" if api_id == BUSINESS_API else "Business_Accounting_NO"
+        params = {"$format": "json", "$filter": f"{key} eq {ubn}",
                   "$skip": "0", "$top": "50"}
         if self.api_key:
             params["apikey"] = self.api_key

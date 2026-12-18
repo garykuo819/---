@@ -79,6 +79,26 @@ def test_crm_write_blocked_by_default(world):
 
 
 def test_crm_sync_only_column_a(world):
-    res = crm_bridge.sync_from_google(read_values=lambda sid, rng: ["統一編號", "12184931", "3063703", "bad"])
+    res = crm_bridge.sync_from_google(read_values=lambda sid, rng: ["統一編號", "10000102", "1000003", "bad"])
     assert res == {"count": 2, "invalid": 1, "at": res["at"]}
-    assert {r[0] for r in db.connect().execute("SELECT ubn FROM crm_ubns")} == {"12184931", "03063703"}
+    assert {r[0] for r in db.connect().execute("SELECT ubn FROM crm_ubns")} == {"10000102", "01000003"}
+
+
+def test_postal_upload_accepts_official_zip3_and_rejects_garbage(client):
+    from pathlib import Path
+    _, c = client
+    login(c, "admin", "adminpass123")
+    raw = (Path(__file__).parent / "fixtures" / "post_zip3_1031225_big5.txt").read_bytes()
+    r = c.post("/api/admin/import/postal", files={"file": ("zip3.txt", raw)})
+    assert r.status_code == 200 and r.json() == {"zip3_districts": 366}
+    r = c.post("/api/admin/import/postal", files={"file": ("x.csv", "亂碼,無表頭\n".encode())})
+    assert r.status_code == 400
+
+
+def test_change_password(client):
+    _, c = client
+    login(c, "admin", "adminpass123")
+    assert c.post("/api/me/password", json={"old_password": "wrong", "new_password": "newpass-123"}).status_code == 400
+    assert c.post("/api/me/password", json={"old_password": "adminpass123", "new_password": "newpass-123"}).status_code == 200
+    c2 = TestClient(c.app)
+    login(c2, "admin", "newpass-123")

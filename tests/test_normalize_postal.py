@@ -6,17 +6,17 @@ from tests.conftest import write_postal
 def test_ubn_checksum_and_leading_zero():
     assert n.valid_ubn("22099131")          # well-known valid number
     assert not n.valid_ubn("22099132")
-    assert n.normalize_ubn("3063703") == "03063703"     # spreadsheet lost the leading zero
-    assert n.normalize_ubn("03063703.0") == "03063703"
+    assert n.normalize_ubn("1000003") == "01000003"     # spreadsheet lost the leading zero
+    assert n.normalize_ubn("01000003.0") == "01000003"
     assert n.normalize_ubn("12345678") is None or n.valid_ubn("12345678")
 
 
 def test_phone_rules():
-    assert n.normalize_phone("(02) 2698-1222") == "0226981222"
-    assert n.normalize_phone("+886-2-2698-1222") == "0226981222"
-    assert n.normalize_phone("02-2698-1222 #123") == "0226981222"
+    assert n.normalize_phone("(02) 2345-6789") == "0223456789"
+    assert n.normalize_phone("+886-2-2345-6789") == "0223456789"
+    assert n.normalize_phone("02-2345-6789 #123") == "0223456789"
     assert n.normalize_phone("0912-345-678") == "0912345678"
-    assert n.normalize_phone("2698-1222") is None        # no area code -> not guessed
+    assert n.normalize_phone("2345-6789") is None        # no area code -> not guessed
     assert n.normalize_phone("123") is None
 
 
@@ -34,12 +34,13 @@ def test_city_and_legacy_names():
     assert n.city_of("台北市中山區民安里") == "臺北市"
     assert n.city_of("臺北縣板橋市文化路") == "新北市"
     assert n.city_of("104臺北市中山區") == "臺北市"
+    assert n.city_of("新竹科學園區新竹市力行六路8號") == "新竹市"   # real GCIS format
     assert len(n.CITIES) == 22
 
 
 def test_extract_only_labelled_phones():
-    text = "統編 12184931 傳真：02-1111-2222 電話：02-2698-1222"
-    assert n.extract_phones(text) == ["0226981222"]
+    text = "統編 10000102 傳真：02-1111-2222 電話：02-2345-6789"
+    assert n.extract_phones(text) == ["0223456789"]
 
 
 def test_postal_lookup(env):
@@ -60,3 +61,21 @@ def test_scope_parser():
     assert not postal.scope_match("連  50號以下", p)
     assert postal.scope_match("  51號", p)
     assert postal.scope_match("連  51號以下含附號", {"lane": None, "alley": None, "no": (51, 2)})
+
+
+def test_official_zip3_file_parses_all_districts(env):
+    from pathlib import Path
+    from collections import Counter
+    raw = (Path(__file__).parent / "fixtures" / "post_zip3_1031225_big5.txt").read_bytes().decode("big5", "replace")
+    rows = postal.parse_zip3_text(raw)
+    c = Counter(r[0] for r in rows)
+    assert len(rows) == 366
+    assert c["臺中市"] == 29 and c["屏東縣"] == 33 and c["嘉義縣"] == 18 and c["高雄市"] == 38
+    postal.import_zip3_text(raw)
+    assert postal.lookup("新北市汐止區新臺五路1段77號8樓之6") == ("221", "3碼")
+    assert postal.lookup("新竹市東區光復路2段101號") == ("300", "3碼")
+    assert postal.lookup("南投縣中寮鄉中寮村００７鄰鄉林巷４３―１號一樓") == ("541", "3碼")
+
+
+def test_address_dash_and_neighbourhood():
+    assert n.normalize_address("南投縣中寮鄉中寮村００７鄰鄉林巷４３―１號") == "南投縣中寮鄉中寮村7鄰鄉林巷43之1號"

@@ -144,3 +144,10 @@ def test_placeholder_contacts_rejected(world):
     pipeline.run_task(tid, ctx_for(world["web"]))
     rec = next((r for r in pipeline.selected_records(tid, 60) if r["ubn"] == u0), None)
     assert rec is None or rec["email"] != "placeholder.int@test.tw"
+
+
+def test_multi_city_candidates_interleaved(world):
+    from app.sources import fia_registry
+    c = fia_registry.find_candidates(["基隆市", "臺北市", "新北市"], ["食品"], limit=30)
+    assert [r["city"] for r in c[:3]] == ["基隆市", "臺北市", "新北市"]
+    assert {r["city"] for r in c[:6]} == {"基隆市", "臺北市", "新北市"}

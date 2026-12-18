@@ -31,6 +31,8 @@ def norm_tai(s: str) -> str:
 def normalize_address(addr: str | None) -> str:
     a = norm_tai(nfkc(addr))
     a = re.sub(r"\s+", "", a)
+    a = re.sub(r"(\d)[―－\-–—‐](\d)", r"\1之\2", a)   # 43―1號 -> 43之1號
+    a = re.sub(r"(?<!\d)0+(\d+鄰)", r"\1", a)               # 007鄰 -> 7鄰
     for old, new in LEGACY_CITY.items():
         if a.startswith(old):
             a = new + a[len(old):]
@@ -44,7 +46,10 @@ def city_of(addr: str | None) -> str | None:
     for c in CITIES:
         if a.startswith(c):
             return c
-    return None
+    # Science-park style prefixes, e.g. "新竹科學園區新竹市力行六路8號": take the
+    # earliest city name within the first 12 characters.
+    hits = [(a.find(c), c) for c in CITIES if 0 <= a.find(c) <= 12]
+    return min(hits)[1] if hits else None
 
 
 def valid_ubn(ubn: str | None) -> bool:

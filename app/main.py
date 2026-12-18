@@ -65,7 +65,7 @@ def create_app(settings: Settings | None = None, ctx_factory=None, start_worker:
     sessions = auth.Sessions(secret)
     generated = auth.ensure_admin(settings.admin_username, settings.admin_password)
     if generated:
-        log.warning("首次啟動已建立管理者 %s，臨時密碼：%s（請登入後立即更改）", settings.admin_username, generated)
+        log.warning("首次啟動已建立管理者 %s ; 臨時密碼: %s ; 請登入後按「改密碼」立即更改", settings.admin_username, generated)
     worker = Worker(ctx_factory or default_ctx_factory(settings), settings.max_concurrent_tasks)
 
     @asynccontextmanager
@@ -134,6 +134,7 @@ def create_app(settings: Settings | None = None, ctx_factory=None, start_worker:
                 "registry_snapshot": db.kv_get("registry_snapshot"),
                 "registry_rows": int(db.kv_get("registry_rows") or 0),
                 "postal_rows": int(db.kv_get("postal_rows") or 0),
+                "zip3_rows": int(db.kv_get("zip3_rows") or 0),
                 "search_provider": settings.search_provider}
 
     # ------------------------------------------------------------------ tasks
@@ -266,7 +267,10 @@ def create_app(settings: Settings | None = None, ctx_factory=None, start_worker:
     async def import_registry(file: UploadFile = File(...), a: dict = Depends(admin_user)):
         p = await _save_upload(file)
         try:
-            n = fia_registry.import_file(p)
+            try:
+                n = fia_registry.import_file(p)
+            except (ValueError, StopIteration, UnicodeError) as e:
+                raise HTTPException(400, f"無法辨識稅籍登記檔格式：{e}")
         finally:
             p.unlink(missing_ok=True)
         db.audit(a["id"], "import_registry", str(n))
@@ -276,10 +280,15 @@ def create_app(settings: Settings | None = None, ctx_factory=None, start_worker:
     async def import_postal(file: UploadFile = File(...), a: dict = Depends(admin_user)):
         p = await _save_upload(file)
         try:
-            n = postal.import_csv(p)
+            raw = p.read_bytes()
+            if "前3碼" in raw[:200].decode("big5", "replace"):
+                return {"zip3_districts": postal.import_zip3_text(raw.decode("big5", "replace"))}
+            try:
+                return {"rows": postal.import_csv(p)}
+            except (StopIteration, ValueError, UnicodeError) as e:
+                raise HTTPException(400, f"無法辨識郵遞區號檔格式：{e}")
         finally:
             p.unlink(missing_ok=True)
-        return {"rows": n}
 
     @app.post("/api/admin/import/directory")
     async def import_dir(file: UploadFile = File(...), source_name: str = Form(...),

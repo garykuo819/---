@@ -45,6 +45,8 @@ class FakeWeb:
                 return httpx.Response(503, text="down")
             flt = request.url.params.get("$filter", "")
             ubn = flt.rsplit(" ", 1)[-1]
+            if "426D5542" in url:
+                assert flt.startswith("President_No")
             if "5F64D864" in url and ubn in self.companies:
                 return httpx.Response(200, json=[self.companies[ubn]])
             return httpx.Response(200, text="")
@@ -54,6 +56,14 @@ class FakeWeb:
         if key in self.sites:
             return httpx.Response(200, text=self.sites[key], headers={"content-type": "text/html"})
         return httpx.Response(404, text="nf")
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_lockout():
+    from app import auth
+    auth._failed.clear()
+    yield
+    auth._failed.clear()
 
 
 @pytest.fixture
