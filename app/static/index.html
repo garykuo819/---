@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gary CRM｜團隊版企業開發搜尋平台</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Gary CRM <span>團隊版企業開發搜尋平台 V1.0</span></h1>
+  <div id="who" hidden><span id="whoName"></span> <button class="link" id="logoutBtn">登出</button></div>
+</header>
+
+<main>
+  <section id="loginView" class="card narrow" hidden>
+    <h2>登入</h2>
+    <form id="loginForm">
+      <label>帳號<input name="username" autocomplete="username" required></label>
+      <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">登入</button>
+      <p class="err" id="loginErr"></p>
+    </form>
+  </section>
+
+  <div id="appView" hidden>
+    <nav>
+      <button data-tab="search" class="tab active">新搜尋</button>
+      <button data-tab="history" class="tab">搜尋紀錄</button>
+      <button data-tab="admin" class="tab" id="adminTab" hidden>管理</button>
+    </nav>
+
+    <section id="tab-search" class="card">
+      <h2>新搜尋</h2>
+      <form id="taskForm">
+        <fieldset>
+          <legend>搜尋區域（可複選）</legend>
+          <div class="quick">
+            <button type="button" data-preset="臺北市,新北市,基隆市">北北基</button>
+            <button type="button" data-preset="臺北市,新北市,基隆市,桃園市">北北基桃</button>
+            <button type="button" data-preset="">清除</button>
+          </div>
+          <div id="cityBox" class="cities"></div>
+        </fieldset>
+        <label>產業類別（自由填寫，可用空白或逗號分隔多個關鍵字）
+          <input name="industry" placeholder="例如：食品、物流、營造、醫療器材" required maxlength="100">
+        </label>
+        <label>家數（每次最多 <span id="maxN">100</span> 家）
+          <input name="target" type="number" min="1" max="100" value="100">
+        </label>
+        <button type="submit" class="primary">開始搜尋</button>
+        <p class="err" id="taskErr"></p>
+        <p class="hint" id="metaHint"></p>
+      </form>
+    </section>
+
+    <section id="tab-history" class="card" hidden>
+      <h2>搜尋紀錄 <label class="small" id="allWrap" hidden><input type="checkbox" id="showAll"> 顯示全團隊</label></h2>
+      <table class="list">
+        <thead><tr><th>#</th><th>建立</th><th>區域</th><th>產業</th><th>進度</th><th>狀態</th><th></th></tr></thead>
+        <tbody id="taskRows"></tbody>
+      </table>
+      <div id="detail" hidden></div>
+    </section>
+
+    <section id="tab-admin" class="card" hidden>
+      <h2>管理</h2>
+      <div id="adminStatus" class="statusbox"></div>
+      <h3>成員</h3>
+      <table class="list"><thead><tr><th>帳號</th><th>名稱</th><th>角色</th><th>狀態</th><th></th></tr></thead><tbody id="userRows"></tbody></table>
+      <form id="userForm" class="inline">
+        <input name="username" placeholder="帳號" required>
+        <input name="display_name" placeholder="顯示名稱">
+        <input name="password" type="password" placeholder="初始密碼(≥8)" required minlength="8">
+        <select name="role"><option value="member">成員</option><option value="admin">管理者</option></select>
+        <button>新增成員</button>
+      </form>
+      <h3>資料匯入</h3>
+      <div class="imports">
+        <form data-endpoint="/api/admin/import/registry"><b>稅籍登記快照</b>（財政部 BGMOPEN1.zip/csv）<input type="file" name="file" required><button>匯入</button></form>
+        <form data-endpoint="/api/admin/import/postal"><b>3+3 郵遞區號</b>（中華郵政 CSV）<input type="file" name="file" required><button>匯入</button></form>
+        <form data-endpoint="/api/admin/import/directory"><b>公開名錄</b>（公會/展覽，需來源網址）<input name="source_name" placeholder="來源名稱" required><input name="source_url" placeholder="預設來源網址 https://..."><input type="file" name="file" required><button>匯入</button></form>
+        <form data-endpoint="/api/admin/import/crm-column-a"><b>正式CRM A欄統編</b>（唯讀，只上傳A欄）<input type="file" name="file" required><button>匯入</button></form>
+        <form data-endpoint="/api/admin/import/history"><b>歷史交付名單</b>（含統一編號欄）<input name="source" placeholder="來源說明" value="歷史名單"><input type="file" name="file" required><button>匯入</button></form>
+      </div>
+      <p class="hint">正式CRM維持唯讀；寫入需 Gary 同意並由系統管理者開啟。團隊成員僅看得到「已排除筆數」，看不到CRM內容。</p>
+    </section>
+  </div>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

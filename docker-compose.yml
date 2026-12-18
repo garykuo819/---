@@ -1,0 +1,16 @@
+# Gary CRM 團隊版企業開發搜尋平台 – 獨立容器，不與 V4.9 / V5 / n8n 共用任何資源。
+services:
+  gary-crm-team-search:
+    build: .
+    image: gary-crm-team-search:1.0.0
+    container_name: gary-crm-team-search
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    ports:
+      # 只綁本機；對外請經 Synology 反向代理(HTTPS)或 VPN/Tailscale，勿直接開放公網
+      - "127.0.0.1:8088:8000"
+    restart: unless-stopped
+    mem_limit: 768m
