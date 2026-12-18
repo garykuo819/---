@@ -49,7 +49,8 @@ def default_ctx_factory(settings: Settings):
                             host_intervals={"data.gcis.nat.gov.tw": 1.0})
         return pipeline.Context(http=http, gcis=GcisClient(http, settings.gcis_api_key),
                                 finder=WebsiteFinder(http, settings.search_provider,
-                                                     settings.google_cse_key, settings.google_cse_cx),
+                                                     settings.search_api_key or settings.google_cse_key,
+                                                     settings.google_cse_cx, settings.search_monthly_cap),
                                 max_candidates=settings.max_candidates_per_task)
     return make
 
@@ -254,7 +255,9 @@ def create_app(settings: Settings | None = None, ctx_factory=None, start_worker:
                 "registry_snapshot": db.kv_get("registry_snapshot"),
                 "postal_rows": int(db.kv_get("postal_rows") or 0),
                 "directory_rows": conn.execute("SELECT COUNT(*) FROM directory_contacts").fetchone()[0],
-                "reservations": conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0]}
+                "reservations": conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
+                "search": {"provider": settings.search_provider, "monthly_cap": settings.search_monthly_cap,
+                           "used_this_month": int(db.kv_get(WebsiteFinder.usage_key()) or 0)}}
 
     async def _save_upload(f: UploadFile) -> Path:
         suffix = Path(f.filename or "upload").suffix or ".csv"

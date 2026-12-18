@@ -70,7 +70,7 @@ class PoliteClient:
         return True if rp is None else rp.can_fetch(self.user_agent, url)
 
     def get(self, url: str, *, use_cache: bool = True, check_robots: bool = False,
-            retries: int = 2, params: dict | None = None) -> Response:
+            retries: int = 2, params: dict | None = None, headers: dict | None = None) -> Response:
         full = str(httpx.URL(url, params=params)) if params else url
         if use_cache:
             row = db.connect().execute(
@@ -87,7 +87,7 @@ class PoliteClient:
             self._wait(host)
             try:
                 self.stats["requests"] += 1
-                r = self._client.get(full)
+                r = self._client.get(full, headers=headers)
                 if r.status_code in (429, 502, 503, 504) and attempt < retries:
                     time.sleep(2 ** attempt * 2)
                     continue

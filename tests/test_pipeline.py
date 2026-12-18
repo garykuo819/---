@@ -151,3 +151,40 @@ def test_multi_city_candidates_interleaved(world):
     c = fia_registry.find_candidates(["基隆市", "臺北市", "新北市"], ["食品"], limit=30)
     assert [r["city"] for r in c[:3]] == ["基隆市", "臺北市", "新北市"]
     assert {r["city"] for r in c[:6]} == {"基隆市", "臺北市", "新北市"}
+
+
+def _brave_ctx(web, cap=900):
+    import httpx
+    from app.sources.gcis import GcisClient
+    from app.sources.http import PoliteClient
+    from app.sources.search import WebsiteFinder
+    http = PoliteClient("t", min_interval=0, transport=httpx.MockTransport(web.handler), cache_ttl=0)
+    return pipeline.Context(http=http, gcis=GcisClient(http),
+                            finder=WebsiteFinder(http, "brave", "test-token", monthly_cap=cap))
+
+
+def test_search_finds_official_site_when_directory_has_none(world):
+    web = world["web"]
+    i = 3                                            # i % 4 == 3 -> no directory row at all
+    name = world["rows"][i]["name"]
+    web.search_index[name] = "https://www.realsite03.example.tw/about"
+    web.sites["www.realsite03.example.tw/"] = '<p>電話：(02)2555-0303</p><a href="mailto:info@realsite03.example.tw">x</a>'
+    uid = make_user()
+    tid = new_task(uid, NBK, "食品", target=60)
+    pipeline.run_task(tid, _brave_ctx(web))
+    rec = next(r for r in pipeline.selected_records(tid, 60) if r["ubn"] == world["ubns"][i])
+    assert rec["website"] == "https://www.realsite03.example.tw/"          # directory site skipped
+    assert rec["email"] == "info@realsite03.example.tw" and rec["phone"] == "0225550303"
+    assert rec["sources"]["Email"].startswith("https://www.realsite03.example.tw")
+
+
+def test_search_monthly_cap_stops_queries(world):
+    from app.sources.search import WebsiteFinder
+    web = world["web"]
+    uid = make_user()
+    tid = new_task(uid, NBK, "食品", target=60)
+    pipeline.run_task(tid, _brave_ctx(web, cap=3))
+    assert db.kv_get(WebsiteFinder.usage_key()) == "3"
+    notes = [n for r in db.connect().execute("SELECT record FROM task_items WHERE task_id=?", (tid,))
+             if r[0] for n in json.loads(r[0])["notes"]]
+    assert any("額度已用完" in n for n in notes)

@@ -38,6 +38,8 @@ class Settings:
     crm_write_enabled: bool = field(default_factory=lambda: _bool("CRM_WRITE_ENABLED", False))
     google_sa_file: str = field(default_factory=lambda: os.environ.get("GOOGLE_SERVICE_ACCOUNT_FILE", ""))
     search_provider: str = field(default_factory=lambda: os.environ.get("SEARCH_PROVIDER", "none"))
+    search_api_key: str = field(default_factory=lambda: os.environ.get("SEARCH_API_KEY", ""))
+    search_monthly_cap: int = field(default_factory=lambda: _int("SEARCH_MONTHLY_CAP", 900))
     google_cse_key: str = field(default_factory=lambda: os.environ.get("GOOGLE_CSE_KEY", ""))
     google_cse_cx: str = field(default_factory=lambda: os.environ.get("GOOGLE_CSE_CX", ""))
     # 內部建檔備用值（非客戶真實資料），以逗號分隔，只放環境變數不寫入原始碼

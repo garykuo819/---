@@ -21,7 +21,7 @@ from .normalize import keywords, normalize_email, normalize_phone, city_of
 from .sources import directory, fia_registry, postal, website
 from .sources.gcis import GcisClient
 from .sources.http import PoliteClient, SourceUnavailable
-from .sources.search import SearchDisabled, WebsiteFinder
+from .sources.search import SearchDisabled, SearchQuotaReached, WebsiteFinder
 
 FREEMAIL = {"gmail.com", "yahoo.com.tw", "yahoo.com", "hotmail.com", "outlook.com",
             "msn.com", "seed.net.tw", "ms1.hinet.net", "hinet.net"}
@@ -177,6 +177,8 @@ def enrich(cand: dict, ctx: Context, cities: list[str]) -> tuple[Record | None, 
             site = ctx.finder.find(r.name, r.city) or ""
             if site:
                 r.sources["官網"] = "搜尋API→" + site
+        except SearchQuotaReached as e:
+            r.notes.append(str(e))
         except SearchDisabled:
             pass
         except SourceUnavailable as e:

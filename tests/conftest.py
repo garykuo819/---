@@ -34,6 +34,7 @@ class FakeWeb:
         self.companies: dict[str, dict] = {}
         self.sites: dict[str, str] = {}
         self.fail_gcis = False
+        self.search_index: dict[str, str] = {}
         self.calls = 0
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -50,6 +51,14 @@ class FakeWeb:
             if "5F64D864" in url and ubn in self.companies:
                 return httpx.Response(200, json=[self.companies[ubn]])
             return httpx.Response(200, text="")
+        if host == "api.search.brave.com":
+            assert request.headers.get("X-Subscription-Token") == "test-token"
+            q = request.url.params.get("q", "")
+            res = [{"url": "https://www.twincn.com/item.aspx?x=1", "title": q, "description": "名錄"}]
+            for name, site in self.search_index.items():
+                if name in q:
+                    res.append({"url": site, "title": name + " 官方網站", "description": ""})
+            return httpx.Response(200, json={"web": {"results": res}})
         if request.url.path == "/robots.txt":
             return httpx.Response(404)
         key = f"{host}{request.url.path}"
